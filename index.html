@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FloodGuard NYC</title>
+  <style>
+    body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+           max-width: 760px; margin: 40px auto; padding: 0 20px; color: #1f2933; background: #f7f9fb; }
+    h1 { margin-bottom: 4px; }
+    .sub { color: #52606d; margin-top: 0; }
+    form { display: flex; gap: 8px; margin: 24px 0; }
+    input[type=text] { flex: 1; padding: 12px; font-size: 16px; border: 1px solid #cbd2d9; border-radius: 6px; }
+    button { padding: 12px 20px; font-size: 16px; border: 0; border-radius: 6px; background: #1f4e79; color: #fff; cursor: pointer; }
+    .card { background: #fff; border: 1px solid #e4e7eb; border-radius: 8px; padding: 20px 24px; margin-bottom: 16px; }
+    .error { border-left: 4px solid #b42318; }
+    .tier { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 700; letter-spacing: .5px; }
+    .HIGH { background: #fde2e1; color: #b42318; }
+    .MID { background: #fff1d6; color: #9a5b00; }
+    .LOW { background: #e3f4e8; color: #1e6b3a; }
+    .INSUFFICIENT { background: #e4e7eb; color: #3e4c59; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+    .stat { background: #f7f9fb; border-radius: 6px; padding: 12px; }
+    .stat .num { font-size: 24px; font-weight: 700; }
+    .stat .lbl { font-size: 13px; color: #52606d; }
+    .ai-summary { white-space: pre-line; }
+    .caveat { font-size: 13px; color: #616e7c; }
+  </style>
+</head>
+<body>
+  <h1>FloodGuard NYC</h1>
+  <p class="sub">Verified flooding, Jan 2023 – Nov 13, 2026, for any NYC address or ZIP code</p>
+
+  <form action="/" method="post">
+    <input type="text" name="q" value="{{ q }}" placeholder="e.g. 120 Broadway, 11224, or a flood question" maxlength="500" autofocus>
+    <button type="submit">Search</button>
+  </form>
+
+  <p class="caveat">You can also search by neighborhood or ask a question, such as “What is the flood history in Astoria?” Natural-language questions may be sent to Gemini; please do not include private details.</p>
+  {% if gemini_enabled is defined and not gemini_enabled %}
+    <p class="caveat">Gemini is not configured. Address, ZIP code and supported neighborhood searches still work.</p>
+  {% endif %}
+
+  {% if result %}
+    {% if result.error %}
+      <div class="card error">{{ result.error }}</div>
+    {% else %}
+      {% if result.location_type == 'neighborhood' %}
+        <div class="card">
+          <strong>{{ result.label }}</strong>
+          <p class="caveat">Results use the NYC Health UHF42 neighborhood grouping, not exact neighborhood boundaries.</p>
+        </div>
+      {% endif %}
+      {% if result.missing_zip_codes %}
+        <p class="caveat">No warehouse records for ZIP codes: {{ result.missing_zip_codes | join(', ') }}. Missing records do not mean no risk.</p>
+      {% endif %}
+      {# 03_app.py sends a list of rows; the notebook version (03_app_flask_f.ipynb) sends one row as result.data #}
+      {% set rows = result.rows if result.rows is defined else [result.data] %}
+      {% for d in rows %}
+      <div class="card">
+        <p style="margin-top:0">
+          <strong>ZIP {{ d.zip_code }}</strong>
+          {% if result.location_type is not defined and result.neighbourhood %} · {{ result.neighbourhood }}{% endif %}
+          {% if d.borough %} · {{ d.borough|title }}{% endif %}
+          {% if result.label and (result.location_type is not defined or result.location_type == 'address') %}<br><span class="caveat">{{ result.label }}</span>{% endif %}
+        </p>
+
+        <span class="tier {{ d.risk_tier.split(' ')[0] }}">{{ d.risk_tier }}</span>
+        <p>{{ d.tier_reason }}</p>
+
+     <div class="stats">
+       <div class="stat">
+         {% if d.risk_tier == 'INSUFFICIENT DATA' %}
+           <div class="num">—</div>
+           <div class="lbl">too few records to verify any storms</div>
+         {% else %}
+           <div class="num">{{ d.verified_flood_storms }}</div>
+           <div class="lbl">separate storm{{ "" if d.verified_flood_storms == 1 else "s" }} with verified flooding</div>
+         {% endif %}
+       </div>
+       <div class="stat">
+         {% if d.typical_paid_claim_usd is not none %}
+           <div class="num">${{ "{:,.0f}".format(d.typical_paid_claim_usd) }}</div>
+           <div class="lbl">typical paid NFIP claim ({{ d.paid_claim_count }} paid claim{{ "" if d.paid_claim_count == 1 else "s" }})</div>
+         {% else %}
+           <div class="num">0</div>
+           <div class="lbl">paid NFIP insurance claims in this period</div>
+         {% endif %}
+       </div>
+       <div class="stat">
+         <div class="num">{{ d.nyc_311_flood_reports }}</div>
+         <div class="lbl">311 flooding reports ({{ d.rain_confirmed_reports + d.storm_linked_flooding_reports }} DEP-confirmed during storms)</div>
+       </div>
+     </div>
+    </div>
+
+      <div class="card">
+        <strong>Should I consider flood insurance?</strong>
+        <p>{{ d.insurance_recommendation }}</p>
+        <p class="caveat">{{ d.data_caveat }}</p>
+      </div>
+      {% endfor %}
+
+      {% if result.ai_summary is defined %}
+      <div class="card">
+        <strong>Gemini · AI explanation</strong>
+        {% if result.ai_summary %}
+          <p class="ai-summary">{{ result.ai_summary }}</p>
+        {% else %}
+          <p class="caveat">{{ result.ai_notice }}</p>
+        {% endif %}
+      </div>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+</body>
+</html>

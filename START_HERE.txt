@@ -1,0 +1,30 @@
+FloodGuard NYC - Flask + Gemini integration
+
+1. Copy 03_app.py, requirements_llm.txt and the templates folder into your
+   existing 5400Final project folder. Keep the successful transformation
+   notebooks and your existing .env. If you already have index.html, save
+   a backup first. This package supplies a compatible replacement template.
+
+2. Add these lines to the existing .env (retain MONGO_URI and POSTGRES_URI):
+   GEMINI_API_KEY=YOUR_ACTUAL_GOOGLE_AI_STUDIO_KEY
+   GEMINI_MODEL=gemini-3.8-flash
+   Never commit your API key or database credentials.
+
+3. In the Cursor terminal, navigate to the existing project folder, activate
+   the same Python environment as notebook 02, then run:
+   python -m pip install -U -r requirements_llm.txt
+   python 03_app.py
+
+4. Open http://127.0.0.1:5001/api/health. It should report the database row
+   count and whether a Gemini key is configured. Open http://127.0.0.1:5001
+   and try 10025, Upper West Side, or "Have there been verified storms in Astoria?"
+
+5. If port 5001 is in use, stop your earlier Flask notebook/kernel or server.
+   If Gemini is unavailable, check your API key and model access. Raw database
+   lookups still work. If the database is unavailable, verify POSTGRES_URI.
+
+The app uses the updated Nov 26 schema. It retrieves facts via parameterized SQL,
+uses Gemini to extract a single requested location and explain retrieved evidence,
+and uses an official NYC Health UHF42 neighborhood grouping for ZIP lookup.
+ZIP groupings are broad; the mart measures historical evidence, not predictions.
+No API keys, database credentials or user data are included in this package.

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloodGuard NYC</title>
+<style>
+:root{--ink:#163047;--mid:#516777;--blue:#176d8b;--border:#dce5e8;--bg:#f1f6f7}
+*{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+main{max-width:980px;margin:0 auto;padding:30px 24px 60px} header{padding:14px 0 22px}
+.brand{font-size:15px;font-weight:800;letter-spacing:.08em;color:var(--blue);text-transform:uppercase}
+h1{font-size:clamp(29px,5vw,44px);line-height:1.15;letter-spacing:-.03em;margin:14px 0 10px}h2{font-size:21px;margin:0 0 12px}h3{font-size:18px;margin:0 0 10px}.muted,small{color:var(--mid)}
+.card{padding:24px;background:white;border:1px solid var(--border);border-radius:14px;margin:16px 0;box-shadow:0 3px 12px rgba(22,48,71,.04)}
+form{display:flex;gap:10px}input{min-width:0;flex:1;padding:14px;border:1px solid #aabcc5;border-radius:8px;font-size:16px;color:var(--ink)}button{border:0;border-radius:8px;padding:12px 20px;background:var(--blue);color:white;font-weight:700;cursor:pointer;font-size:15px}button:hover{background:#10536a}
+.examples{font-size:13px;margin:12px 0}.example{display:inline-block;background:#edf5f8;border:1px solid #cce0e7;color:var(--blue);border-radius:20px;padding:5px 10px;margin:3px;font-size:13px;font-weight:600}
+.badge{display:inline-block;font-size:12px;font-weight:800;border-radius:5px;padding:5px 9px;background:#e7eef2}.HIGH{background:#fce6e4;color:#96332b}.MID{background:#fff2d8;color:#895b11}.LOW{background:#dff0e5;color:#216344}.summary{white-space:pre-line}.notice{color:#644b10;background:#fffae8;border:1px solid #ecdca2;padding:12px;border-radius:8px}.error{border-color:#f0c7c4;color:#96332b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:15px 0}.metric{padding:13px;border:1px solid var(--border);border-radius:9px}.metric b{display:block;font-size:25px;line-height:1.2}.metric span{font-size:12px;color:var(--mid)}details{margin-top:12px}summary{cursor:pointer;font-weight:650}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{padding:8px;text-align:left;border-bottom:1px solid var(--border);overflow-wrap:anywhere}th{font-size:13px;font-weight:600}.foot{font-size:12px;color:var(--mid);margin-top:25px}a{color:var(--blue)}
+@media(max-width:560px){main{padding:18px 14px}form{flex-direction:column}.card{padding:17px}}
+</style>
+</head>
+<body><main>
+<header><div class="brand">FloodGuard NYC</div><h1>Understand flooding in your neighborhood.</h1><p class="muted">Explore historical flood evidence and insurance claims across New York City ZIP codes, with AI explanations from the project data warehouse.</p></header>
+<section class="card">
+<h2>Search a location</h2>
+<form method="post">
+<input id="q" name="q" value="{{ q }}" maxlength="500" placeholder="Enter an address, ZIP, neighborhood, or question" aria-label="Location or flood question" required>
+<button type="submit">Search</button>
+</form>
+<div class="examples">Try:
+{% for example in ["10025", "Upper West Side", "What is the flood history in Astoria?", "How many FEMA claims are in 11222?"] %}
+<button type="button" class="example" onclick="document.getElementById('q').value=this.textContent">{{ example }}</button>
+{% endfor %}</div>
+<small>Natural-language questions may be sent to Gemini. Do not include apartment numbers, names or other private details. Historical evidence is not a live flood warning.</small>
+{% if not gemini_enabled %}<p class="notice">Gemini API key not set. Address, ZIP and supported neighborhood lookups still work.</p>{% endif %}
+</section>
+{% if result %}
+{% if result.error %}
+<section class="card error"><h2>Search unavailable</h2><p>{{ result.error }}</p></section>
+{% else %}
+<section class="card">
+<h2>{{ result.label }}</h2>
+{% if result.location_type == 'neighborhood' %}
+<small>NYC Health UHF42 neighborhood grouping. Results represent the ZIP codes in this broader area, not exact neighborhood boundaries.</small>
+{% else %}
+<small>ZIP-level evidence. This is not an assessment of a particular building.</small>
+{% endif %}
+{% if result.ai_summary %}
+<p class="brand" style="margin-top:22px">Gemini · AI explanation</p><p class="summary">{{ result.ai_summary }}</p>
+{% else %}<p class="notice">{{ result.ai_notice }}</p>{% endif %}
+{% if result.missing_zip_codes %}<p class="notice">No warehouse records for: {{ result.missing_zip_codes | join(', ') }}. Missing records are not evidence of safety.</p>{% endif %}
+</section>
+{% for row in result.rows %}
+<section class="card">
+<h3>ZIP {{ row.zip_code }} <span class="badge {{ row.risk_tier }}">{{ row.risk_tier }}</span></h3>
+<p>{{ row.tier_reason }}</p>
+<div class="grid">
+<div class="metric"><b>{{ row.verified_flood_storms }}</b><span>Verified flooding storms since 2023</span></div>
+<div class="metric"><b>{{ row.paid_claim_count }}</b><span>Paid FEMA claims</span></div>
+<div class="metric"><b>{% if row.typical_paid_claim_usd is not none %}${{ '{:,.0f}'.format(row.typical_paid_claim_usd | float) }}{% else %}—{% endif %}</b><span>{% if row.typical_paid_claim_usd is none %}No paid claims recorded{% else %}Median paid FEMA claim{% endif %}</span></div>
+<div class="metric"><b>{{ row.nyc_311_flood_reports }}</b><span>311 flood complaints (not all verified)</span></div>
+</div>
+<p><strong>Insurance context:</strong> {{ row.insurance_recommendation }}</p>
+<p class="muted"><strong>Data limitations:</strong> {{ row.data_caveat }}</p>
+<details><summary>View the database record</summary><table>
+{% for key,value in row.items() %}
+<tr><th>{{ key | replace('_',' ') | title }}</th><td>{{ value if value is not none else 'No data' }}</td></tr>
+{% endfor %}
+</table></details>
+</section>
+{% endfor %}
+{% endif %}
+{% endif %}
+<p class="foot">Sources: FloodGuard PostgreSQL data mart (OpenFEMA NFIP claims, NYC 311 and NOAA NEXRAD); <a href="https://a816-dohbesp.nyc.gov/IndicatorPublic/neighborhood-reports/">NYC Health neighborhood groups</a>. No real-time forecasting or property-specific determination is provided.</p>
+</main></body></html>
