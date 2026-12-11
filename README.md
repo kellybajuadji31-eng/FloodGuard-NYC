@@ -40,6 +40,6 @@ The full project write-up (data sources, tier definitions, key findings and limi
 | `03_app_flask_f.ipynb` | Notebook version of the app (ZIP and address lookup, without Gemini); reads PostgreSQL |
 | `templates/index.html` | The web page |
 
-Re-running notebooks 01 and 02 requires MongoDB Atlas and PostgreSQL connection strings in `.env` and the OpenFEMA claims file `NfipClaimsV3.csv`, which is not included because of its size. When `POSTGRES_URI` is set, the app uses PostgreSQL instead of the snapshot.
+Re-running notebooks 01 and 02 requires MongoDB Atlas and PostgreSQL connection strings in `.env` and the OpenFEMA claims file `NfipClaimsV3.csv` (download the CSV from https://www.fema.gov/openfema-data-page/nfip-redacted-claims-v3 and save it in the project folder), which is not included because of its size.
 
 No API keys or database passwords are stored in this repository.
