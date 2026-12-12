@@ -6,6 +6,14 @@ A Flask website that looks up historical flood evidence (verified storm flooding
 
 Requires Python 3.10 or newer.
 
+In a terminal, from the project folder: 
+```
+pip install -r requirements_llm.txt
+python 04_LLM.py
+```
+
+Or in a Jupyter notebook cell opened in the project folder:
+
 ```
 !pip install -r requirements_llm.txt
 !python 04_LLM.py
