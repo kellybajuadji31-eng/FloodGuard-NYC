@@ -8,7 +8,7 @@ Requires Python 3.10 or newer.
 
 ```
 !pip install -r requirements_llm.txt
-!python 03_app.py
+!python 04_LLM.py
 ```
 
 Then open **http://127.0.0.1:5001** and try `10025`, `Upper West Side`, or `120 Broadway`.
